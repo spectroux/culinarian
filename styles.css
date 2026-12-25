@@ -199,8 +199,9 @@
   font-weight: 700;
   box-shadow: none;
 }
-.ckm-primary-btn { background: var(--ckm-accent); color: var(--text-on-accent); }
-.ckm-primary-btn:hover { background: var(--interactive-accent-hover); }
+/* Two classes, as Obsidian's own button background outranks one. */
+.ckm-view .ckm-primary-btn { background: var(--ckm-accent); color: var(--text-on-accent); }
+.ckm-view .ckm-primary-btn:hover { background: var(--interactive-accent-hover); }
 .ckm-secondary-btn { background: var(--background-modifier-hover); color: var(--text-normal); }
 
 .ckm-section { display: flex; flex-direction: column; gap: 6px; }
