@@ -216,7 +216,10 @@
   align-items: flex-start;
   gap: 12px;
   width: 100%;
+  /* Obsidian gives every button a fixed height and keeps its text on one line. */
+  height: auto;
   min-height: 48px;
+  white-space: normal;
   padding: 10px 6px;
   border: none;
   border-bottom: 1px solid var(--background-modifier-border);
