@@ -4,6 +4,7 @@
 
 - **Removing a timer asks first.** Tapping the x on a timer that's still counting asks "Remove this timer?" in its row, while the clock keeps going. Keep sits where the x was, so a double tap keeps the timer. A finished timer still goes with one tap.
 - **Timers can be shortened.** Every running or paused timer has −5 and −1 buttons beside +1 and +5. They grey out when the timer hasn't that much left, so they can't end it.
+- **The servings box fits its contents.** On desktop the number and "servings" spilled over its top and bottom edges.
 - The README says near the top what Culinarian has done for my own cooking, as someone with ADHD.
 - A social preview image for the repository, `docs/social-preview.png`, with the page that makes it.
 - The README image shows a vegan example recipe (crispy tofu strips), and its wording about where recipes come from is simpler.

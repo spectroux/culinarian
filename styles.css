@@ -104,6 +104,9 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
+  /* Obsidian gives every button a fixed height, too short for two lines. */
+  height: auto;
+  min-height: 40px;
   min-width: 70px;
   padding: 2px 8px;
   border: none;
