@@ -167,6 +167,21 @@ export class TimerManager {
     this.changed();
   }
 
+  /** Whether a timer has more than this many seconds left, so taking them off can't finish it. */
+  canTake(t: Timer, seconds: number): boolean {
+    return !t.done && this.remainingSeconds(t) > seconds;
+  }
+
+  /** Less time on a timer, running or paused. Does nothing if it hasn't that much left. */
+  takeTime(id: number, seconds: number): void {
+    const t = this.find(id);
+    if (!t || !(seconds > 0) || !this.canTake(t, seconds)) return;
+    if (t.endsAt !== null) t.endsAt -= seconds * 1000;
+    else t.remaining -= seconds;
+    t.total -= seconds;
+    this.changed();
+  }
+
   addMinute(id: number): void {
     this.addTime(id, 60);
   }

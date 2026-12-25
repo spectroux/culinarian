@@ -123,6 +123,7 @@
 .ckm-timer {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -143,12 +144,27 @@
 .ckm-timer.is-done .ckm-timer-label { color: inherit; opacity: 0.85; }
 .ckm-timer.is-done .ckm-round-btn { background: rgba(255, 255, 255, 0.22); color: inherit; }
 .ckm-timer.is-paused .ckm-timer-clock { opacity: 0.6; }
-.ckm-timer-info { position: relative; flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; cursor: pointer; }
+.ckm-timer-info { position: relative; flex: 1 1 150px; display: flex; align-items: baseline; gap: 10px; min-width: 0; cursor: pointer; }
 .ckm-timer-clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.2em; }
 .ckm-timer-label { color: var(--text-muted); font-size: 0.85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ckm-timer-clears { flex-shrink: 0; overflow: visible; }
-.ckm-timer-actions { position: relative; display: flex; gap: 4px; flex-shrink: 0; }
+.ckm-timer-actions { position: relative; display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
 .ckm-timer-actions .ckm-round-btn { width: 36px; height: 36px; font-size: 0.85em; font-weight: 700; }
+.ckm-timer-actions .ckm-round-btn:disabled { opacity: 0.35; cursor: default; }
+.ckm-timer-actions .ckm-timer-remove { margin-left: 8px; }
+.ckm-timer-question { margin-right: 4px; font-size: 0.9em; font-weight: 600; }
+.ckm-timer-answer {
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: 0.9em;
+  font-weight: 700;
+  box-shadow: none;
+}
+.ckm-timer-answer.ckm-timer-keep { background: var(--ckm-accent); color: var(--text-on-accent); }
 
 @keyframes ckm-pulse {
   0%, 100% { filter: brightness(1); }

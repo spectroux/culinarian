@@ -10,6 +10,14 @@ import { formatClock, type Timer } from "./timers";
 
 export const VIEW_TYPE = "culinarian";
 
+interface TimerRow {
+  el: HTMLElement;
+  clock: HTMLElement;
+  clears: HTMLElement | null;
+  /** The buttons that take time off, and how many seconds each takes. */
+  less: { btn: HTMLButtonElement; seconds: number }[];
+}
+
 type Mode = "overview" | "cook" | "done";
 
 interface ViewState {
@@ -53,9 +61,11 @@ export class CookingView extends ItemView {
   private bodyEl!: HTMLElement;
   private timersEl!: HTMLElement;
   /** Timer rows by timer id, and what they were built for. See renderTimers. */
-  private timerRows = new Map<number, { el: HTMLElement; clock: HTMLElement; clears: HTMLElement | null }>();
+  private timerRows = new Map<number, TimerRow>();
   private timerShape = "";
   private timerHost: HTMLElement | null = null;
+  /** The unfinished timer whose row is asking whether to remove it. */
+  private removing: number | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: CulinarianPlugin) {
     super(leaf);
@@ -209,6 +219,8 @@ export class CookingView extends ItemView {
 
   setMode(mode: Mode): void {
     this.mode = mode;
+    // Moving on without answering keeps the timer.
+    this.removing = null;
     this.render();
     this.app.workspace.requestSaveLayout();
     if (mode === "cook") this.root.focus({ preventScroll: true });
@@ -442,9 +454,12 @@ export class CookingView extends ItemView {
     const timers = this.plugin.timers.list(this.file.path);
     // The timers tick twice a second. Rebuilding the rows on every tick swapped each button
     // for a new one, so a tap that landed across a rebuild did nothing. The rows are now
-    // rebuilt only when a timer is added, removed, paused, resumed or finishes; between
+    // rebuilt only when a timer is added, removed, paused, resumed or finishes, or its row
+    // asks whether to remove it; between
     // those, only the clock and the progress bar change.
-    const shape = timers.map((t) => `${t.id}:${t.done ? "done" : t.endsAt === null ? "paused" : "running"}`).join(",");
+    const state = (t: Timer) =>
+      t.done ? "done" : t.id === this.removing ? "removing" : t.endsAt === null ? "paused" : "running";
+    const shape = timers.map((t) => `${t.id}:${state(t)}`).join(",");
     if (shape !== this.timerShape || this.timerHost !== this.timersEl) {
       this.timersEl.empty();
       this.timerRows.clear();
@@ -476,37 +491,82 @@ export class CookingView extends ItemView {
     const clock = info.createSpan({ cls: "ckm-timer-clock" });
     info.createSpan({ cls: "ckm-timer-label", text: `${t.label} · step ${t.stepIndex + 1}` });
     const clears = t.done ? info.createSpan({ cls: "ckm-timer-label ckm-timer-clears" }) : null;
-    const row = { el, clock, clears };
+    const row: TimerRow = { el, clock, clears, less: [] };
     this.timerRows.set(t.id, row);
     this.updateTimerRow(row, t);
     info.onclick = () => {
       if (this.mode !== "cook" || this.step !== t.stepIndex) this.goTo(t.stepIndex);
     };
     const actions = el.createDiv({ cls: "ckm-timer-actions" });
+    if (!t.done && t.id === this.removing) {
+      this.renderRemoveQuestion(el, actions, t);
+      return;
+    }
     if (!t.done) {
       const pp = actions.createEl("button", { cls: "ckm-round-btn", attr: { "aria-label": t.endsAt === null ? "Resume" : "Pause" } });
       icon(pp, t.endsAt === null ? "play" : "pause");
       pp.onclick = () => (t.endsAt === null ? tm.resume(t.id) : tm.pause(t.id));
+      const takes: [string, string, number][] = [
+        ["\u22125", "Take off five minutes", 300],
+        ["\u22121", "Take off one minute", 60],
+      ];
+      for (const [text, label, seconds] of takes) {
+        const btn = actions.createEl("button", { cls: "ckm-round-btn", text, attr: { "aria-label": label } });
+        btn.onclick = () => tm.takeTime(t.id, seconds);
+        row.less.push({ btn, seconds });
+      }
+      this.updateTimerRow(row, t);
     }
     const plus = actions.createEl("button", { cls: "ckm-round-btn", text: "+1", attr: { "aria-label": "Add one minute" } });
     plus.onclick = () => tm.addTime(t.id, 60);
-    // A finished timer is the moment you find it needs longer.
-    if (t.done) {
-      const five = actions.createEl("button", { cls: "ckm-round-btn", text: "+5", attr: { "aria-label": "Add five minutes" } });
-      five.onclick = () => tm.addTime(t.id, 300);
-    }
-    const x = actions.createEl("button", { cls: "ckm-round-btn", attr: { "aria-label": t.done ? "Dismiss" : "Cancel timer" } });
+    const five = actions.createEl("button", { cls: "ckm-round-btn", text: "+5", attr: { "aria-label": "Add five minutes" } });
+    five.onclick = () => tm.addTime(t.id, 300);
+    const x = actions.createEl("button", {
+      cls: "ckm-round-btn ckm-timer-remove",
+      attr: { "aria-label": t.done ? "Dismiss" : "Remove timer" },
+    });
     icon(x, "x");
-    x.onclick = () => tm.remove(t.id);
+    // A finished timer has done its job, so it goes at once. One still counting asks first.
+    x.onclick = () => {
+      if (t.done) tm.remove(t.id);
+      else this.askToRemove(t.id);
+    };
   }
 
-  private updateTimerRow(row: { el: HTMLElement; clock: HTMLElement; clears: HTMLElement | null }, t: Timer): void {
+  private askToRemove(id: number | null): void {
+    this.removing = id;
+    this.renderTimers();
+    if (id === null) this.root.focus({ preventScroll: true });
+    else this.timerRows.get(id)?.el.querySelector<HTMLElement>(".ckm-timer-keep")?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Asked in the timer's own row, with its clock still counting. "Keep" sits where the x was,
+   * so a double tap on the x keeps the timer.
+   */
+  private renderRemoveQuestion(el: HTMLElement, actions: HTMLElement, t: Timer): void {
+    el.addClass("is-removing");
+    el.setAttr("role", "group");
+    el.setAttr("aria-label", `Remove the ${t.label} timer?`);
+    actions.createSpan({ cls: "ckm-timer-question", text: "Remove this timer?" });
+    const yes = actions.createEl("button", { cls: "ckm-timer-answer", text: "Remove" });
+    yes.onclick = () => {
+      this.plugin.timers.remove(t.id);
+      this.askToRemove(null);
+    };
+    const keep = actions.createEl("button", { cls: "ckm-timer-answer ckm-timer-keep", text: "Keep" });
+    keep.onclick = () => this.askToRemove(null);
+  }
+
+  private updateTimerRow(row: TimerRow, t: Timer): void {
     const remaining = this.plugin.timers.remainingSeconds(t);
     const pct = t.total ? Math.min(100, Math.max(0, (1 - remaining / t.total) * 100)) : 100;
     row.el.style.setProperty("--ckm-timer-progress", `${pct}%`);
     // The time it finished, as a phone that was locked only notices when it's unlocked.
     const done = t.finishedAt ? `Done at ${moment(t.finishedAt).format("LT")}` : "Done";
     row.clock.setText(t.done ? done : formatClock(remaining));
+    // Greyed out rather than hidden, so no button moves under a finger.
+    for (const { btn, seconds } of row.less) btn.disabled = !this.plugin.timers.canTake(t, seconds);
     if (row.clears) {
       const left = this.plugin.timers.clearsIn(t);
       row.clears.setText(left === null ? "" : `clears in ${formatClock(left)}`);

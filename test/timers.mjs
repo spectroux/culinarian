@@ -141,7 +141,27 @@ check("the alert shown 10 minutes ago has gone", ids, [2, 3, 4]);
 check("the others clear in their own time", tm.list().map((x) => tm.clearsIn(x)), [180, 300, 300]);
 check("the one that ran out while closed gets its notice but no chime", [NOTICES.length, tm.chimed, NOTICES[0].message], [1, 0, "Timer done: x (step 1), finished 1 min ago"]);
 
-// 9. The chime itself builds three notes of three parts each, and stays well under full volume.
+// 9. Taking time off, running or paused, never finishes a timer.
+tm = manager();
+NOW = 0;
+t = tm.start("90 minutes", 5400, "Turkey.md", 0);
+at(tm, 10 * MIN);
+tm.takeTime(t.id, 300);
+check("-5 on a running timer, time already cooked kept", [tm.remainingSeconds(t), t.total], [4500, 5100]);
+tm.pause(t.id);
+tm.takeTime(t.id, 60);
+check("-1 on a paused timer, which stays paused", [tm.remainingSeconds(t), t.endsAt], [4440, null]);
+tm.resume(t.id);
+at(tm, 10 * MIN + 4380_000);
+check("exactly a minute left: -1 isn't offered", [tm.remainingSeconds(t), tm.canTake(t, 60)], [60, false]);
+tm.takeTime(t.id, 60);
+check("and does nothing", [tm.remainingSeconds(t), t.done, NOTICES.length], [60, false, 0]);
+at(tm, 10 * MIN + 4440_000);
+check("it finishes at the shortened time", [t.done, tm.chimed], [true, 1]);
+tm.takeTime(t.id, 60);
+check("a finished timer has nothing to take", [t.done, tm.canTake(t, 60)], [true, false]);
+
+// 10. The chime itself builds three notes of three parts each, and stays well under full volume.
 tm = new TimerManager();
 const made = { osc: 0, peak: 0 };
 globalThis.AudioContext = class {
